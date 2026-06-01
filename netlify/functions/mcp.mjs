@@ -10,8 +10,10 @@ import { EventEmitter } from "events";
 
 // ── Constants ──────────────────────────────────────────────────
 
-const API_BASE_URL = process.env.ONECOMMERCE_API_URL || "https://api.1commerce.online/v1";
+const API_BASE_URL = process.env.ONECOMMERCE_API_URL || "https://1commerce.online/api";
 const API_KEY = process.env.ONECOMMERCE_API_KEY || "";
+// Inbound auth: callers must present Bearer <MCP_API_KEY> when this is set
+const MCP_API_KEY = process.env.MCP_API_KEY || "";
 const CHARACTER_LIMIT = 50_000;
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
@@ -110,7 +112,7 @@ function createServer() {
 
   // ── Phase I: Foundation — Stores & Tenants ───────────────────
 
-  server.registerTool("oc_list_stores", {
+  server.registerTool("listStores", {
     title: "List Stores",
     description: "List all stores in a tenant vault. Filters: tenant_id, status, platform. Pagination via page/per_page.",
     inputSchema: {
@@ -126,7 +128,7 @@ function createServer() {
     return { content: [{ type: "text", text: truncate(JSON.stringify(res, null, 2)) }] };
   }));
 
-  server.registerTool("oc_get_store", {
+  server.registerTool("getStore", {
     title: "Get Store Details",
     description: "Retrieve full store details including settings, sync config, and platform status.",
     inputSchema: { store_id: z.string().min(1).describe("Store ID") },
@@ -136,7 +138,7 @@ function createServer() {
     return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
   }));
 
-  server.registerTool("oc_create_store", {
+  server.registerTool("createStore", {
     title: "Create Store",
     description: "Provision a new store inside a tenant vault. Phase I — lays the foundation.",
     inputSchema: {
@@ -151,7 +153,7 @@ function createServer() {
     return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
   }));
 
-  server.registerTool("oc_list_tenants", {
+  server.registerTool("listTenants", {
     title: "List Tenants",
     description: "List all tenant vaults — each is an isolated schema-level partition.",
     inputSchema: { page: z.number().int().min(1).default(1), per_page: z.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE) },
@@ -163,7 +165,7 @@ function createServer() {
 
   // ── Phase II: Walls — Products & Inventory ───────────────────
 
-  server.registerTool("oc_list_products", {
+  server.registerTool("listProducts", {
     title: "List Products",
     description: "List products in a store catalog. Filters: status, search (title/SKU), low_inventory flag.",
     inputSchema: {
@@ -177,7 +179,7 @@ function createServer() {
     return { content: [{ type: "text", text: truncate(JSON.stringify(res, null, 2)) }] };
   }));
 
-  server.registerTool("oc_get_product", {
+  server.registerTool("getProduct", {
     title: "Get Product Details",
     description: "Full product details: variants, cross-platform IDs, inventory levels.",
     inputSchema: { store_id: z.string().min(1), product_id: z.string().min(1) },
@@ -187,7 +189,7 @@ function createServer() {
     return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
   }));
 
-  server.registerTool("oc_create_product", {
+  server.registerTool("createProduct", {
     title: "Create Product",
     description: "Add a product to a store catalog — native to the platform, not a plugin.",
     inputSchema: {
@@ -202,7 +204,7 @@ function createServer() {
     return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
   }));
 
-  server.registerTool("oc_update_inventory", {
+  server.registerTool("updateInventory", {
     title: "Update Inventory",
     description: "Adjust inventory for a product. Propagates to all connected spoke storefronts via canonical source pattern.",
     inputSchema: {
@@ -216,7 +218,7 @@ function createServer() {
     return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
   }));
 
-  server.registerTool("oc_sync_inventory", {
+  server.registerTool("syncInventory", {
     title: "Sync Inventory Across Stores",
     description: "Cross-store inventory sync via canonical source pattern. Propagates SKU quantities to spoke storefronts.",
     inputSchema: {
@@ -232,7 +234,7 @@ function createServer() {
 
   // ── Phase II: Walls — Orders & Fulfillment ───────────────────
 
-  server.registerTool("oc_list_orders", {
+  server.registerTool("listOrders", {
     title: "List Orders",
     description: "List orders with filters: status, platform, date range, customer email.",
     inputSchema: {
@@ -248,7 +250,7 @@ function createServer() {
     return { content: [{ type: "text", text: truncate(JSON.stringify(res, null, 2)) }] };
   }));
 
-  server.registerTool("oc_get_order", {
+  server.registerTool("getOrder", {
     title: "Get Order Details",
     description: "Full order details: line items, customer, payment, fulfillment timeline.",
     inputSchema: { store_id: z.string().min(1), order_id: z.string().min(1) },
@@ -258,7 +260,7 @@ function createServer() {
     return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
   }));
 
-  server.registerTool("oc_fulfill_order", {
+  server.registerTool("fulfillOrder", {
     title: "Fulfill Order",
     description: "Mark order fulfilled with optional tracking. Fires order_fulfilled automation event.",
     inputSchema: {
@@ -272,7 +274,7 @@ function createServer() {
     return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
   }));
 
-  server.registerTool("oc_cancel_order", {
+  server.registerTool("cancelOrder", {
     title: "Cancel Order",
     description: "Cancel a pending/confirmed order. Restocks inventory and fires cancellation event.",
     inputSchema: {
@@ -287,7 +289,7 @@ function createServer() {
 
   // ── Phase III: Vaults — Automations ──────────────────────────
 
-  server.registerTool("oc_list_automations", {
+  server.registerTool("listAutomations", {
     title: "List Automations",
     description: "List event-driven automation workflows in the Automation Nave.",
     inputSchema: {
@@ -301,7 +303,7 @@ function createServer() {
     return { content: [{ type: "text", text: truncate(JSON.stringify(res, null, 2)) }] };
   }));
 
-  server.registerTool("oc_create_automation", {
+  server.registerTool("createAutomation", {
     title: "Create Automation",
     description: "Create an event-driven workflow. Fires instantly on commerce events — no polling.",
     inputSchema: {
@@ -316,7 +318,7 @@ function createServer() {
     return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
   }));
 
-  server.registerTool("oc_toggle_automation", {
+  server.registerTool("toggleAutomation", {
     title: "Toggle Automation",
     description: "Activate or pause an automation workflow.",
     inputSchema: { store_id: z.string().min(1), automation_id: z.string().min(1), status: z.enum(["active", "paused"]) },
@@ -328,7 +330,7 @@ function createServer() {
 
   // ── Phase IV: Spire — Manus AI ───────────────────────────────
 
-  server.registerTool("oc_manus_insights", {
+  server.registerTool("manusInsights", {
     title: "Manus AI — Contextual Insights",
     description: "AI insights grounded in real shift logs, tax data, and earnings history. Types: route, earnings, challenge, tax, trend.",
     inputSchema: {
@@ -343,7 +345,7 @@ function createServer() {
     return { content: [{ type: "text", text: truncate(JSON.stringify(res, null, 2)) }] };
   }));
 
-  server.registerTool("oc_manus_earnings_projection", {
+  server.registerTool("manusEarningsProjection", {
     title: "Manus AI — Earnings Projection",
     description: "Projected gross/net/tax from real shift logs and platform fee structures.",
     inputSchema: {
@@ -357,7 +359,7 @@ function createServer() {
     return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
   }));
 
-  server.registerTool("oc_manus_route_intelligence", {
+  server.registerTool("manusRouteIntelligence", {
     title: "Manus AI — Route Intelligence",
     description: "Analyze gig route performance from real shift data. Finds underperforming routes and optimal time slots.",
     inputSchema: {
@@ -371,7 +373,7 @@ function createServer() {
     return { content: [{ type: "text", text: truncate(JSON.stringify(res, null, 2)) }] };
   }));
 
-  server.registerTool("oc_manus_challenge_strategy", {
+  server.registerTool("manusChallengeStrategy", {
     title: "Manus AI — Challenge Strategy",
     description: "Optimal completion paths for active platform challenges based on real-time location and historical earnings.",
     inputSchema: {
@@ -431,13 +433,24 @@ export default async (request, context) => {
   // Health check
   if (request.method === "GET") {
     return Response.json(
-      { status: "ok", server: "onecommerce-mcp-server", version: "1.0.0", tools: 18, transport: "netlify-functions" },
+      { status: "ok", service: "onecommerce-mcp-server", version: "1.0.0", tools: 18, timestamp: new Date().toISOString() },
       { headers: { "Access-Control-Allow-Origin": "*" } }
     );
   }
 
   // MCP JSON-RPC handler
   if (request.method === "POST") {
+    // Inbound API key check
+    if (MCP_API_KEY) {
+      const authHeader = request.headers.get("Authorization") || "";
+      const token = authHeader.replace(/^Bearer\s+/i, "");
+      if (token !== MCP_API_KEY) {
+        return Response.json(
+          { jsonrpc: "2.0", error: { code: -32000, message: "Unauthorized: Invalid or missing MCP_API_KEY" }, id: null },
+          { status: 401, headers: { "Access-Control-Allow-Origin": "*" } }
+        );
+      }
+    }
     try {
       const body = await request.json();
       const server = createServer();
